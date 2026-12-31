@@ -27,16 +27,21 @@ function show(key) {
   current = files[key];
   const [x, y, z] = current.g.size;
   opts.layer = 0; Object.assign($('#layer'), { max: y, value: 0 });
-  const cut = viewer.load(current.g, opts);
-  $('#status').textContent = cut ? 'Large build: only the first 600,000 visible blocks are drawn' : '';
+  const f = viewer.load(current.g, opts);
+  $('#status').textContent = f > 1 ? `Large build: preview at 1/${f} detail. Counts are exact; pick a layer for full detail.` : '';
   $('#picked').textContent = 'Tap a block to inspect it';
   stats();
 }
 function counts() {
   const { g } = current, [sx, , sz] = g.size, from = opts.layer ? (opts.layer - 1) * sx * sz : 0, to = opts.layer ? from + sx * sz : g.data.length;
-  const n = new Map();
-  for (let i = from; i < to; i++) if (g.data[i]) { const name = g.palette[g.data[i]].name; n.set(name, (n.get(name) || 0) + 1); }
-  return [...n].sort((a, b) => b[1] - a[1]);
+  const key = opts.layer;
+  if (current.cache?.key === key) return current.cache.rows;
+  const hist = new Uint32Array(g.palette.length), n = new Map();
+  for (let i = from; i < to; i++) hist[g.data[i]]++;
+  hist.forEach((c, p) => { if (p && c) { const name = g.palette[p].name; n.set(name, (n.get(name) || 0) + c); } });
+  const rows = [...n].sort((a, b) => b[1] - a[1]);
+  current.cache = { key, rows };
+  return rows;
 }
 function stats() {
   if (!current) return;
@@ -55,7 +60,7 @@ $('#pick').onchange = e => { open(e.target.files); };
 addEventListener('dragover', e => e.preventDefault());
 addEventListener('drop', e => { e.preventDefault(); open(e.dataTransfer.files); });
 $('#files').onchange = e => show(e.target.value);
-$('#layer').oninput = e => { const v = +e.target.value; opts.layer = v; redraw(); };
+$('#layer').onchange = e => { const v = +e.target.value; opts.layer = v; redraw(); };
 $('#search').oninput = stats;
 for (const b of document.querySelectorAll('[data-view]')) b.onclick = () => viewer.view(b.dataset.view);
 for (const k of ['xray', 'wire']) $('#' + k).onclick = e => { opts[k] = !opts[k]; e.target.classList.toggle('on', opts[k]); redraw(); };

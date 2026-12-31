@@ -1,5 +1,5 @@
-// NBT + format parsers. Output: {size:[x,y,z], palette:[{name,states}], data:Int32Array (x + z*sx + y*sx*sz)}
-const MAX = 8e6;
+// NBT + format parsers. Output: {size:[x,y,z], palette:[{name,states}], data:Uint16Array (x + z*sx + y*sx*sz)}
+const MAX = 1e8;
 
 export function readNBT(buf, little) {
   const v = new DataView(buf.buffer, buf.byteOffset, buf.byteLength), td = new TextDecoder();
@@ -36,11 +36,12 @@ export function readNBT(buf, little) {
 function grid(sx, sy, sz) {
   const vol = sx * sy * sz;
   if (!(vol > 0) || vol > MAX) throw Error(`Unsupported size ${sx}×${sy}×${sz} (limit ${MAX} cells)`);
-  return { size: [sx, sy, sz], palette: [{ name: 'minecraft:air', states: {} }], data: new Int32Array(vol), ids: new Map() };
+  return { size: [sx, sy, sz], palette: [{ name: 'minecraft:air', states: {} }], data: new Uint16Array(vol), ids: new Map() };
 }
 function id(g, name, states = {}) {
   if (/(^|:)(cave_|void_)?air$/.test(name)) return 0;
   const key = name + JSON.stringify(states);
+  if (g.palette.length > 65535) throw Error('Too many block states');
   if (!g.ids.has(key)) g.ids.set(key, g.palette.push({ name, states }) - 1);
   return g.ids.get(key);
 }
