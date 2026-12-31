@@ -1,4 +1,5 @@
 import { createViewer, colorOf } from './renderer.js';
+import { openPack, store } from './pack.js';
 const $ = s => document.querySelector(s);
 const files = [], opts = { layer: 0, xray: false, wire: false };
 let current;
@@ -23,11 +24,11 @@ async function open(list) {
     catch (e) { $('#status').textContent = `${file.name}: ${e.message}`; }
   }
 }
-function show(key) {
+async function show(key) {
   current = files[key];
   const [x, y, z] = current.g.size;
   opts.layer = 0; Object.assign($('#layer'), { max: y, value: 0 });
-  const f = viewer.load(current.g, opts);
+  const f = await viewer.load(current.g, opts);
   $('#status').textContent = f > 1 ? `Large build: preview at 1/${f} detail. Counts are exact; pick a layer for full detail.` : '';
   $('#picked').textContent = 'Tap a block to inspect it';
   stats();
@@ -71,3 +72,15 @@ $('#csv').onclick = () => {
   a.href = URL.createObjectURL(new Blob(['block,count\n' + counts().map(r => r.join(',')).join('\n')], { type: 'text/csv' }));
   a.download = current.name + '.csv'; a.click();
 };
+async function usePack(blob, save) {
+  try {
+    $('#status').textContent = 'Loading textures…';
+    await viewer.setPack(await openPack(blob));
+    redraw();
+    const gone = viewer.missing();
+    $('#status').textContent = gone.length ? `No texture for: ${gone.slice(0, 5).join(', ')}${gone.length > 5 ? ` and ${gone.length - 5} more` : ''}` : 'Textures loaded';
+    if (save) await store(blob);
+  } catch (e) { $('#status').textContent = `Textures: ${e.message}`; }
+}
+$('#tex').onchange = e => e.target.files[0] && usePack(e.target.files[0], true);
+store().then(blob => blob && usePack(blob)).catch(() => {});

@@ -22,7 +22,26 @@ export function createViewer(host, onPick) {
   scene.add(new THREE.AmbientLight(0xffffff, 1.4), sun);
   const group = new THREE.Group(); scene.add(group);
   const box = new THREE.BoxGeometry();
-  let g, grid;
+  let g, grid, pack;
+  const textures = new Map(), loaded = new Map();
+  async function texture(path) {
+    if (!textures.has(path)) textures.set(path, (async () => {
+      const img = await createImageBitmap(await pack.read(path)), c = document.createElement('canvas');
+      c.width = c.height = img.width; c.getContext('2d').drawImage(img, 0, 0); // first animation frame
+      const t = new THREE.CanvasTexture(c);
+      t.magFilter = t.minFilter = THREE.NearestFilter; t.colorSpace = THREE.SRGBColorSpace;
+      return t;
+    })());
+    return textures.get(path);
+  }
+  async function prepare() {
+    if (!pack || !g) return;
+    for (const { name } of g.palette.slice(1)) if (!loaded.has(name)) {
+      const faces = pack.faces(name);
+      try { loaded.set(name, faces && await Promise.all(faces.map(async f => ({ map: await texture(f.path), color: f.tint || '#ffffff' })))); }
+      catch { loaded.set(name, null); }
+    }
+  }
   const draw = () => gl.render(scene, cam);
   controls.addEventListener('change', draw);
   new ResizeObserver(() => {
@@ -31,7 +50,7 @@ export function createViewer(host, onPick) {
   }).observe(host);
 
   function build(opts) {
-    group.children.forEach(m => { m.material.dispose(); m.dispose(); }); group.clear();
+    group.children.forEach(m => { [m.material].flat().forEach(x => x.dispose()); m.dispose(); }); group.clear();
     if (!g) return draw();
     const [sx, sy, sz] = g.size, { palette } = g;
     const solid = palette.map((p, i) => i > 0 && !SEE_THROUGH.test(p.name));
@@ -41,7 +60,10 @@ export function createViewer(host, onPick) {
     lists.forEach((list, p) => {
       if (!list.length) return;
       const see = opts.xray || /glass|water/.test(palette[p].name);
-      const mesh = new THREE.InstancedMesh(box, new THREE.MeshLambertMaterial({ color: colorOf(palette[p].name), wireframe: opts.wire, transparent: see, opacity: see ? .35 : 1, depthWrite: !see }), list.length);
+      const name = palette[p].name, faces = loaded.get(name);
+      const make = extra => new THREE.MeshLambertMaterial({ wireframe: opts.wire, transparent: see, opacity: opts.xray ? .35 : 1, depthWrite: !opts.xray, alphaTest: .1, ...extra });
+      const material = faces ? faces.map(make) : make({ color: colorOf(name), opacity: see ? .35 : 1 });
+      const mesh = new THREE.InstancedMesh(box, material, list.length);
       const at = i => [i % W * f, Math.floor(i / (W * L)) * f, Math.floor(i / W) % L * f];
       list.forEach((i, n) => { const [x, y, z] = at(i); mesh.setMatrixAt(n, m4.makeScale(f, f, f).setPosition(x - sx/2 + f/2, y - sy/2 + f/2, z - sz/2 + f/2)); });
       mesh.userData = { p, list, at };
@@ -67,8 +89,10 @@ export function createViewer(host, onPick) {
   });
   return {
     view, build,
-    load(next, opts) {
-      g = next;
+    async setPack(next) { pack = next; textures.clear(); loaded.clear(); await prepare(); },
+    missing: () => [...loaded].filter(([, v]) => !v).map(([k]) => k.replace('minecraft:', '')),
+    async load(next, opts) {
+      g = next; await prepare();
       if (grid) scene.remove(grid);
       const s = Math.max(g.size[0], g.size[2]) + 2;
       grid = new THREE.GridHelper(s, s, 0x5fbf4a, 0x2a2a33); grid.position.y = -g.size[1] / 2;
