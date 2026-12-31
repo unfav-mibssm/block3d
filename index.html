@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Structure Studio</title>
+<link rel="stylesheet" href="style.css">
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
+</head>
+<body>
+<header>
+  <b>Structure Studio</b>
+  <select id="files" aria-label="Loaded files"></select>
+  <label class="btn">Open files<input id="pick" type="file" multiple hidden></label>
+</header>
+<main>
+  <div id="view">
+    <p id="status">Drop or open a .litematic, .schem or .mcstructure file</p>
+    <nav>
+      <button data-view="iso">3D</button><button data-view="top">Top</button><button data-view="front">Front</button><button data-view="side">Right</button>
+      <button id="xray">X-ray</button><button id="wire">Wireframe</button><button id="full">Fullscreen</button>
+    </nav>
+  </div>
+  <aside>
+    <p id="info">No file loaded</p>
+    <p id="picked">Tap a block to inspect it</p>
+    <label>Layer (0 = all) <span id="layerText">all</span><input id="layer" type="range" min="0" max="0" value="0"></label>
+    <input id="search" type="search" placeholder="Search blocks">
+    <button id="csv">Export CSV</button>
+    <table><thead><tr><th>Block</th><th>Count</th><th>Stacks</th></tr></thead><tbody id="list"></tbody></table>
+  </aside>
+</main>
+<script type="module" src="script.js"></script>
+</body>
+</html>
